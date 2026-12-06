@@ -1,10 +1,10 @@
 
-name: Extract Baidyanath Flours ZIP
+
+name: Baidyanath Flours - Automatic ZIP Extractor
 
 on:
   push:
-    paths:
-      - 'Baidyanath-Flours-Cinematic-Website.zip'
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -12,23 +12,36 @@ permissions:
 jobs:
   extract:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract website files
+      - name: Check and extract ZIP
         run: |
-          mkdir extracted
-          unzip -q Baidyanath-Flours-Cinematic-Website.zip -d extracted
+          ZIP="Baidyanath-Flours-Cinematic-Website.zip"
+
+          if [ ! -f "$ZIP" ]; then
+            echo "No ZIP file found. Nothing to extract."
+            exit 0
+          fi
+
+          mkdir -p extracted
+          unzip -q "$ZIP" -d extracted
+
+          if [ ! -d "extracted/baidyanath-flours" ]; then
+            echo "Project folder not found inside ZIP."
+            exit 1
+          fi
+
           cp -a extracted/baidyanath-flours/. .
           rm -rf extracted
-          rm Baidyanath-Flours-Cinematic-Website.zip
+          rm "$ZIP"
 
-      - name: Save extracted files
+      - name: Commit extracted project
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "Add Baidyanath Flours website files" || echo "No changes to commit"
+          git commit -m "Extract Baidyanath Flours website" || exit 0
           git push
-          
