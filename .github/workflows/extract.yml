@@ -1,0 +1,34 @@
+
+name: Extract Baidyanath Flours ZIP
+
+on:
+  push:
+    paths:
+      - 'Baidyanath-Flours-Cinematic-Website.zip'
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract website files
+        run: |
+          mkdir extracted
+          unzip -q Baidyanath-Flours-Cinematic-Website.zip -d extracted
+          cp -a extracted/baidyanath-flours/. .
+          rm -rf extracted
+          rm Baidyanath-Flours-Cinematic-Website.zip
+
+      - name: Save extracted files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Add Baidyanath Flours website files" || echo "No changes to commit"
+          git push
+          
