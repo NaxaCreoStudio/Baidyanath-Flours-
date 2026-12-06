@@ -66,76 +66,316 @@ function GrainWorld({ active }: { active: boolean }) {
     group.rotation.y = -0.24;
     group.rotation.x = 0.04;
 
-    // Thousands of warm flour motes with a genuine Three.js point field.
-    const count = 4200;
-    const particles = new Float32Array(count * 3);
-    const velocities = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) {
-      const i3 = i * 3;
-      particles[i3] = (Math.random() - 0.5) * 15;
-      particles[i3 + 1] = (Math.random() - 0.5) * 10;
-      particles[i3 + 2] = (Math.random() - 0.5) * 8;
-      velocities[i3] = (Math.random() - 0.5) * 0.004;
-      velocities[i3 + 1] = 0.002 + Math.random() * 0.008;
-      velocities[i3 + 2] = (Math.random() - 0.5) * 0.003;
+function GrainWorld({ active }: { active: boolean }) {
+  const host = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = host.current;
+    if (!el) return;
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x17140f, 0.025);
+
+    const camera = new THREE.PerspectiveCamera(
+      38,
+      el.clientWidth / el.clientHeight,
+      0.1,
+      100
+    );
+    camera.position.set(0, 0.15, 9);
+
+    const renderer = new THREE.WebGLRenderer({
+      alpha: true,
+      antialias: true,
+      powerPreference: "high-performance",
+    });
+
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    renderer.setSize(el.clientWidth, el.clientHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.2;
+    el.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0xffe4b5, 1.5));
+
+    const key = new THREE.PointLight(0xffc36b, 115, 25);
+    key.position.set(3, 4, 5);
+    scene.add(key);
+
+    const rim = new THREE.PointLight(0xff7a32, 75, 22);
+    rim.position.set(-4, -1, -3);
+    scene.add(rim);
+
+    const group = new THREE.Group();
+    scene.add(group);
+
+    const paper = new THREE.MeshStandardMaterial({
+      color: 0xd9bd87,
+      roughness: 0.83,
+      metalness: 0,
+    });
+
+    const darkGreen = new THREE.MeshStandardMaterial({
+      color: 0x263c2e,
+      roughness: 0.65,
+    });
+
+    const gold = new THREE.MeshStandardMaterial({
+      color: 0xd8b56e,
+      metalness: 0.35,
+      roughness: 0.4,
+    });
+
+    // Main sculpted flour sack
+    const bodyGeo = new THREE.BoxGeometry(2.05, 3.05, 0.72, 8, 10, 4);
+    const pos = bodyGeo.attributes.position;
+
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i);
+      const x = pos.getX(i);
+
+      pos.setX(i, x * (1 - 0.055 * Math.max(0, y / 1.5)));
+      pos.setZ(i, pos.getZ(i) + 0.035 * Math.sin(y * 4 + x * 3));
     }
+
+    bodyGeo.computeVertexNormals();
+
+    const sack = new THREE.Mesh(bodyGeo, paper);
+    group.add(sack);
+
+    // Front label
+    const label = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.84, 1.48),
+      darkGreen
+    );
+    label.position.set(0, 0.15, 0.372);
+    group.add(label);
+
+    const medallion = new THREE.Mesh(
+      new THREE.CircleGeometry(0.29, 48),
+      gold
+    );
+    medallion.position.set(0, 0.15, 0.39);
+    group.add(medallion);
+
+    const inner = new THREE.Mesh(
+      new THREE.CircleGeometry(0.235, 48),
+      darkGreen
+    );
+    inner.position.set(0, 0.15, 0.402);
+    group.add(inner);
+
+    const line = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.5, 0.018),
+      new THREE.MeshBasicMaterial({ color: 0xd9b46d })
+    );
+    line.position.set(0, 0.78, 0.38);
+    group.add(line);
+
+    const lowerLine = line.clone();
+    lowerLine.position.y = -0.48;
+    group.add(lowerLine);
+
+    // Separate opening flaps
+    const leftPivot = new THREE.Group();
+    leftPivot.position.set(-0.5, 1.52, 0);
+    group.add(leftPivot);
+
+    const leftFlap = new THREE.Mesh(
+      new THREE.BoxGeometry(1.05, 0.38, 0.72),
+      new THREE.MeshStandardMaterial({
+        color: 0xc8a66d,
+        roughness: 0.8,
+        side: THREE.DoubleSide,
+      })
+    );
+    leftFlap.position.set(0.5, 0.16, 0);
+    leftPivot.add(leftFlap);
+
+    const rightPivot = new THREE.Group();
+    rightPivot.position.set(0.5, 1.52, 0);
+    group.add(rightPivot);
+
+    const rightFlap = new THREE.Mesh(
+      new THREE.BoxGeometry(1.05, 0.38, 0.72),
+      new THREE.MeshStandardMaterial({
+        color: 0xb58c54,
+        roughness: 0.8,
+        side: THREE.DoubleSide,
+      })
+    );
+    rightFlap.position.set(-0.5, 0.16, 0);
+    rightPivot.add(rightFlap);
+
+    group.rotation.y = -0.24;
+    group.rotation.x = 0.04;
+
+    // Flour particles: compact at first, then expand into an explosion
+    const count = window.innerWidth < 700 ? 2200 : 4200;
+
+    const positions = new Float32Array(count * 3);
+    const origins = new Float32Array(count * 3);
+    const destinations = new Float32Array(count * 3);
+
+    for (let i = 0; i < count; i++) {
+      const j = i * 3;
+
+      origins[j] = (Math.random() - 0.5) * 0.55;
+      origins[j + 1] = 1.65 + Math.random() * 0.3;
+      origins[j + 2] = (Math.random() - 0.5) * 0.55;
+
+      const angle = Math.random() * Math.PI * 2;
+      const radius = 2 + Math.random() * 5;
+      const height = (Math.random() - 0.5) * 7;
+
+      destinations[j] = Math.cos(angle) * radius;
+      destinations[j + 1] = height;
+      destinations[j + 2] = Math.sin(angle) * radius * 0.65;
+
+      positions[j] = origins[j];
+      positions[j + 1] = origins[j + 1];
+      positions[j + 2] = origins[j + 2];
+    }
+
     const particleGeo = new THREE.BufferGeometry();
-    particleGeo.setAttribute("position", new THREE.BufferAttribute(particles, 3));
-    const particleMat = new THREE.PointsMaterial({ color: 0xe6c78d, size: 0.026, transparent: true, opacity: 0.72, depthWrite: false, sizeAttenuation: true });
+    particleGeo.setAttribute(
+      "position",
+      new THREE.BufferAttribute(positions, 3)
+    );
+
+    const particleMat = new THREE.PointsMaterial({
+      color: 0xf0d6a5,
+      size: 0.035,
+      transparent: true,
+      opacity: 0.8,
+      depthWrite: false,
+      sizeAttenuation: true,
+    });
+
     const dust = new THREE.Points(particleGeo, particleMat);
     scene.add(dust);
 
-    const clock = new THREE.Clock();
+    let explosionProgress = 0;
+    let targetRotation = 0;
     let frame = 0;
-    let targetRot = 0;
-    const onPointer = (e: PointerEvent) => {
+
+    // Scroll controls the opening and explosion
+    const scrollAnimation = ScrollTrigger.create({
+      trigger: ".hero",
+      start: "top top",
+      end: "bottom top",
+      scrub: 1,
+      onUpdate: (self) => {
+        explosionProgress = self.progress;
+      },
+    });
+
+    const onPointer = (event: PointerEvent) => {
       const rect = el.getBoundingClientRect();
-      targetRot = ((e.clientX - rect.left) / rect.width - 0.5) * 0.35;
+      targetRotation =
+        ((event.clientX - rect.left) / rect.width - 0.5) * 0.42;
     };
+
     el.addEventListener("pointermove", onPointer);
+
+    const clock = new THREE.Clock();
 
     const animate = () => {
       frame = requestAnimationFrame(animate);
+
       const t = clock.getElapsedTime();
-      group.rotation.y += (targetRot - group.rotation.y) * 0.025;
-      group.position.y = Math.sin(t * 0.7) * 0.075;
-      group.rotation.z = Math.sin(t * 0.32) * 0.018;
+      const p = THREE.MathUtils.smoothstep(
+        explosionProgress,
+        0.12,
+        0.85
+      );
+
+      // Product rotation and camera movement
+      group.rotation.y +=
+        (targetRotation - group.rotation.y) * 0.025;
+
+      group.position.y = Math.sin(t * 0.7) * 0.055;
+      group.rotation.z = Math.sin(t * 0.35) * 0.012;
+
+      camera.position.z = 9 - p * 1.1;
+      camera.position.y = 0.15 + p * 0.3;
+      camera.lookAt(0, 0, 0);
+
+      // Open the two package flaps
+      leftPivot.rotation.z = -p * 1.25;
+      rightPivot.rotation.z = p * 1.25;
+
+      // Reveal the flour explosion
       const arr = particleGeo.attributes.position.array as Float32Array;
+
       for (let i = 0; i < count; i++) {
-        const i3 = i * 3;
-        arr[i3] += velocities[i3];
-        arr[i3 + 1] += velocities[i3 + 1];
-        arr[i3 + 2] += velocities[i3 + 2];
-        if (arr[i3 + 1] > 5) arr[i3 + 1] = -5;
-        if (arr[i3] > 8) arr[i3] = -8;
-        if (arr[i3] < -8) arr[i3] = 8;
+        const j = i * 3;
+
+        arr[j] =
+          origins[j] +
+          (destinations[j] - origins[j]) * p;
+
+        arr[j + 1] =
+          origins[j + 1] +
+          (destinations[j + 1] - origins[j + 1]) * p +
+          Math.sin(t * 1.4 + i * 0.03) * 0.035;
+
+        arr[j + 2] =
+          origins[j + 2] +
+          (destinations[j + 2] - origins[j + 2]) * p;
       }
+
       particleGeo.attributes.position.needsUpdate = true;
-      dust.rotation.y = Math.sin(t * 0.08) * 0.08;
+      particleMat.opacity = 0.8 - p * 0.15;
+      dust.rotation.y = t * 0.035;
+
       renderer.render(scene, camera);
     };
+
     animate();
 
     const resize = () => {
       if (!el) return;
+
       camera.aspect = el.clientWidth / el.clientHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(el.clientWidth, el.clientHeight);
     };
+
     window.addEventListener("resize", resize);
 
     return () => {
       cancelAnimationFrame(frame);
+      scrollAnimation.kill();
+
       window.removeEventListener("resize", resize);
       el.removeEventListener("pointermove", onPointer);
-      bodyGeo.dispose(); particleGeo.dispose(); particleMat.dispose();
+
+      bodyGeo.dispose();
+      particleGeo.dispose();
+      paper.dispose();
+      darkGreen.dispose();
+      gold.dispose();
+      particleMat.dispose();
+
       renderer.dispose();
-      if (renderer.domElement.parentNode === el) el.removeChild(renderer.domElement);
+
+      if (renderer.domElement.parentNode === el) {
+        el.removeChild(renderer.domElement);
+      }
     };
   }, []);
 
-  return <div className={`grain-world ${active ? "is-active" : ""}`} ref={host} aria-label="Interactive 3D flour pack and floating grain particles" />;
+  return (
+    <div
+      className={`grain-world ${active ? "is-active" : ""}`}
+      ref={host}
+      aria-label="Interactive 3D flour package with scroll-controlled opening and flour particles"
+    />
+  );
 }
+
 
 const products = [
   { no: "01", name: "STONEGROUND ATTA", sub: "The everyday, elevated.", desc: "A warm, golden world inspired by the quiet ritual of fresh rotis and the nourishment of whole wheat.", tone: "atta", note: "WHOLE WHEAT" },
