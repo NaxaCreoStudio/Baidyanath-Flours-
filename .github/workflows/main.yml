@@ -1,5 +1,5 @@
 
-name: Extract Baidyanath Flours ZIP
+name: Extract Baidyanath Flours Stage 2
 
 on:
   workflow_dispatch:
@@ -20,21 +20,28 @@ jobs:
 
       - name: Find and extract ZIP
         run: |
-          ZIP_FILE="baidyanath-stage-1-foundation.zip"
+          ZIP_FILE="baidyanath-stage-2-accounts-foundation.zip"
 
           if [ ! -f "$ZIP_FILE" ]; then
-            echo "ZIP file not found in repository root."
+            echo "ERROR: Stage 2 ZIP not found in repository root."
             exit 1
           fi
 
           mkdir -p extracted
           unzip -o "$ZIP_FILE" -d extracted
 
-      - name: Copy project files into repository root
+      - name: Copy project files into repository
         run: |
-          cp -a extracted/baidyanath-stage-1/. .
+          SOURCE="extracted/baidyanath-stage-2"
+
+          if [ ! -d "$SOURCE" ]; then
+            echo "ERROR: Expected folder not found: $SOURCE"
+            exit 1
+          fi
+
+          cp -a "$SOURCE/." .
           rm -rf extracted
-          rm -f baidyanath-stage-1-foundation.zip
+          rm -f baidyanath-stage-2-accounts-foundation.zip
 
       - name: Commit extracted files
         run: |
@@ -46,6 +53,6 @@ jobs:
           if git diff --cached --quiet; then
             echo "No changes to commit."
           else
-            git commit -m "Extract Baidyanath Flours foundation"
+            git commit -m "Add Baidyanath Flours account foundation"
             git push origin main
           fi
