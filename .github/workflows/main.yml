@@ -23,7 +23,8 @@ jobs:
           ZIP_FILE="baidyanath-stage-2-accounts-foundation.zip"
 
           if [ ! -f "$ZIP_FILE" ]; then
-            echo "ERROR: Stage 2 ZIP not found in repository root."
+            echo "ERROR: ZIP not found in repository root."
+            ls -la
             exit 1
           fi
 
@@ -32,10 +33,11 @@ jobs:
 
       - name: Copy project files into repository
         run: |
-          SOURCE="extracted/baidyanath-stage-2"
+          SOURCE="extracted/baidyanath-stage-1"
 
           if [ ! -d "$SOURCE" ]; then
             echo "ERROR: Expected folder not found: $SOURCE"
+            find extracted -maxdepth 3 -type f
             exit 1
           fi
 
